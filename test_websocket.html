@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket Test</title>
+</head>
+<body>
+    <h1>WebSocket Test Client</h1>
+    <div id="messages"></div>
+    <button onclick="connect()">Connect</button>
+    <button onclick="disconnect()">Disconnect</button>
+
+    <script>
+        let ws = null;
+
+        function connect() {
+            ws = new WebSocket('ws://localhost:8000/ws');
+            
+            ws.onopen = function(event) {
+                addMessage('Connected to WebSocket server');
+            };
+            
+            ws.onmessage = function(event) {
+                addMessage(event.data);
+            };
+            
+            ws.onclose = function(event) {
+                addMessage('Disconnected from server');
+            };
+
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+            }
+        }
+
+        function addMessage(message) {
+            const div = document.createElement('div');
+            const timestamp = new Date().toLocaleTimeString();
+            try {
+                const data = JSON.parse(message);
+                if (data.type) {
+                    // Style different message types
+                    div.className = 'message-' + data.type.replace(/_/g, '-');
+
+                    if (data.type === 'server_shutdown_initiated') {
+                        div.innerHTML = `<strong style="color: orange;">[${timestamp}] SHUTDOWN WARNING:</strong> ${data.message} Timeout: ${data.timeout_minutes} minutes`;
+                    } else if (data.type === 'server_force_shutdown') {
+                        div.innerHTML = `<strong style="color: red;">[${timestamp}] FORCE SHUTDOWN:</strong> ${data.message}`;
+                    } else if (data.type === 'broadcast_notification') {
+                        div.innerHTML = `<strong style="color: blue;">[${timestamp}] BROADCAST:</strong> ${data.message}`;
+                    } else if (data.type === 'periodic_notification') {
+                        div.innerHTML = `<strong style="color: green;">[${timestamp}] PERIODIC:</strong> ${data.message}`;
+                    } else if (data.type === 'shutdown_notification') {
+                        div.innerHTML = `<strong style="color: orange;">[${timestamp}] SHUTDOWN IN PROGRESS:</strong> ${data.message}. Time left: ${data.time_left}`;
+                    }
+                    else {
+                        div.innerHTML = `<strong>[${timestamp}] ${data.type}:</strong> ${data.message}`;
+                    }
+                } else {
+                    div.textContent = `[${timestamp}] ${message}`;
+                }
+            } catch (e) {
+                // Not JSON, display as plain text
+                div.textContent = `[${timestamp}] ${message}`;
+            }
+
+            document.getElementById('messages').appendChild(div);
+            div.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Auto-connect on page load
+        window.onload = function() {
+            connect();
+        };
+    </script>
+</body>
+</html>
